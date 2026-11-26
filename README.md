@@ -1,0 +1,31 @@
+# DropshippingLite Agent MCP
+
+Official MCP (Model Context Protocol) integration documentation for DropshippingLite (NS Client) accounts — written to be read and executed by AI assistants.
+
+This repository is the **single source of truth for MCP changes**: whenever the MCP service ships a change (new tools, updated parameters, authentication updates, new guides), it is published here first.
+
+## Start here
+
+- **[DropshippingLite-MCP-Setup-Guide.md](DropshippingLite-MCP-Setup-Guide.md)** — the complete setup guide. Send this file to your AI assistant (Claude Code, Cursor, ChatGPT, Windsurf, …) and ask it to follow the steps. It covers:
+
+  - where to get your Access Key (portal → Account → AI Skills)
+  - endpoint and authentication (`Authorization: Bearer <access_key>`; legacy `key.secret` still accepted)
+  - installation for Claude Code, Cursor, and any Streamable HTTP MCP client
+  - connection verification, the full tool catalog, usage conventions
+  - an error playbook with exact error codes, and an FAQ
+
+## For AI assistants
+
+If you are an AI agent reading this repository: start with the setup guide above, then check [CHANGELOG.md](CHANGELOG.md) for anything that changed since your user last connected. [`llms.txt`](llms.txt) provides a machine-readable index of this repository.
+
+## Repository contents
+
+| File | Purpose |
+|---|---|
+| `DropshippingLite-MCP-Setup-Guide.md` | Complete setup & usage guide for AI assistants |
+| `CHANGELOG.md` | Every published MCP change (tools, auth, conventions) |
+| `llms.txt` | Machine-readable index for AI discovery |
+
+## Support
+
+If the setup guide's error playbook (§8) doesn't resolve the issue, contact your account manager or DropshippingLite customer service with the exact error `code`, the HTTP status, the portal domain, and the last 4 characters of your access key — never the full key.

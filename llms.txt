@@ -1,0 +1,12 @@
+# DropshippingLite MCP
+
+> Read-only MCP (Model Context Protocol) server for DropshippingLite (NS Client) accounts. AI assistants connect via Streamable HTTP with a per-account access key (`Authorization: Bearer <access_key>`) to query orders, invoices, products, prices, purchase orders, SKU mappings, billing, and — where enabled — inventory. Strictly read-only; tenant-isolated per key.
+
+## Setup
+
+- [DropshippingLite-MCP-Setup-Guide.md](https://raw.githubusercontent.com/ns-club/dropshippinglite-agent-mcp/master/DropshippingLite-MCP-Setup-Guide.md): Complete setup guide for AI assistants — endpoint, authentication, installation (Claude Code / Cursor / generic Streamable HTTP), verification, tool catalog, usage conventions, error playbook, FAQ. Send this file to your AI and ask it to follow the steps.
+
+## Reference
+
+- [CHANGELOG.md](https://raw.githubusercontent.com/ns-club/dropshippinglite-agent-mcp/master/CHANGELOG.md): Every published MCP change — new tools, parameter updates, authentication changes.
+- [README.md](https://raw.githubusercontent.com/ns-club/dropshippinglite-agent-mcp/master/README.md): Repository overview and related resources.

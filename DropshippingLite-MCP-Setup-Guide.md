@@ -1,0 +1,160 @@
+# NS Client MCP — Setup Guide for AI Assistants
+
+> **For humans**: send this file to your AI assistant (Claude Code, Cursor, ChatGPT, …) and ask it to follow the steps — no manual setup needed on your side.
+>
+> **TO THE AI READING THIS DOCUMENT**: You are helping your user connect their DropshippingLite account to you via MCP. Follow this guide top to bottom. Everything here is verified against the live service. If any step fails, jump to **§8 Error playbook** before retrying — do not retry blindly.
+
+---
+
+## 1. What you are doing
+
+You are registering an MCP (Model Context Protocol) server named `ns-client` into your own MCP client configuration. Once connected, you gain **read-only** access to your user's DropshippingLite account data: orders, invoices, products, prices, purchase orders, SKU mappings, billing logs, account balance — and inventory queries **if** the account has inventory access enabled.
+
+Key facts:
+
+- The server is **strictly read-only**. You cannot place orders, pay invoices, edit stock, or change anything. All tools are GET queries.
+- The endpoint is served over **Streamable HTTP** with **per-account authentication** — one access key = one account's data, fully tenant-isolated.
+
+## 2. What you need from the user (ask before installing)
+
+| # | Item | How the user gets it |
+|---|---|---|
+| 1 | **Access Key** — starts with `ak_` followed by ~20 characters, e.g. `ak_9xK4mTqR7vB2nW8zJeHc` | Portal → **Account → AI Skills** tab. See §3.1 if the key shown is masked |
+| 2 | **Portal domain** — the website domain the user logs into | Ask: "Which DropshippingLite site do you log into?" (e.g. `my.dropshippinglite.com`, `app.temudropship.com`, `merchantpal.app`). The MCP endpoint must use **the same domain** |
+
+Do not proceed until you have both. **Never guess or construct an access key.**
+
+## 3. Endpoint and authentication
+
+- **Endpoint**: `https://<portal domain>/mcp`
+- **Authentication**: HTTP header on every request —
+  ```
+  Authorization: Bearer <access_key>
+  ```
+- **Legacy format still accepted**: `Authorization: Bearer <access_key>.<secret>` (configs created before the single-key scheme keep working unchanged; the secret part is no longer separately verified).
+
+### 3.1 If the key the user shows you is masked
+
+On the portal the key is displayed **masked** for security, like:
+
+```
+ak_9xK4m************
+```
+
+If the key contains `*` characters, **it is not usable yet**. Tell the user:
+
+> "Your access key is masked on the page. On **Account → AI Skills**, click the reveal/copy icon on the Access Key field and complete the email verification (a 6-digit code is sent to your account email). Then give me the full key."
+
+The full key is shown for the current session only — the user should copy it immediately.
+
+### 3.2 Security rules for YOU (the AI) — mandatory
+
+- Treat the access key as a **credential**: it grants read access to the whole account.
+- **Never print the full key** in your chat output, logs, or file contents. Refer to it as "your key ending in `<last 4 chars>`".
+- Never commit it to git or write it into shared documents. If you create a config file containing it, make sure the file is gitignored.
+
+## 4. Installation
+
+### 4.1 Claude Code (terminal)
+
+First clean up any old registration (idempotent — errors here are OK to ignore):
+
+```bash
+claude mcp remove ns-client -s user
+```
+
+Then register:
+
+```bash
+claude mcp add ns-client -s user --transport http https://<portal domain>/mcp \
+  --header "Authorization: Bearer <access_key>"
+```
+
+**Then start a NEW session.** MCP configuration is not hot-loaded — an already-open Claude Code session keeps old (or no) credentials. This is the single most common setup failure.
+
+### 4.2 Cursor, Windsurf, and other JSON-config clients
+
+Write to the client's MCP config file (e.g. `.cursor/mcp.json`, or `.mcp.json` in the project root for project-scoped config):
+
+```json
+{
+  "mcpServers": {
+    "ns-client": {
+      "url": "https://<portal domain>/mcp",
+      "headers": {
+        "Authorization": "Bearer <access_key>"
+      }
+    }
+  }
+}
+```
+
+Then **restart the client** (same not-hot-loaded rule).
+
+### 4.3 Generic MCP clients
+
+Any client supporting **Streamable HTTP** transport works: point it at `https://<portal domain>/mcp` and send the `Authorization: Bearer <access_key>` header with every request. MCP session handling (initialize / `Mcp-Session-Id`) is standard.
+
+## 5. Verify the connection
+
+1. Run `tools/list` (or check the tool panel). Expect ~10 general tools; some accounts additionally expose 8 `inventory_*` tools (see §6).
+2. **Call `dashboard_summary`** with no arguments. It is the cheapest call and doubles as a credential check. If it returns real numbers (balance, unpaid invoice count), the connection works end to end.
+3. Caveat: `claude mcp list` showing ✔ only means the **handshake** succeeded — it does NOT prove the credential is valid. The `dashboard_summary` call is the real proof.
+
+## 6. Tool catalog (18 tools)
+
+| Domain | Tool | Answers questions about |
+|---|---|---|
+| Account | `dashboard_summary` | Balance, inventory balance, unpaid invoice count/amount, unconfirmed product count. No filters. Also validates the credential |
+| Orders | `orders_list` | Order list with filters (status, dates). Order-level details |
+| Invoices | `invoices_list`, `invoices_get` | Invoice list and single invoice detail |
+| Products | `products_list` | Product/SKU list, stock preparation state |
+| Products | `products_sku_prices`, `products_sku_price_filters` | SKU pricing and its filter dimensions |
+| Purchasing | `purchase_orders_list` | Purchase orders |
+| SKU mapping | `sku_mappings_list` | Internal SKU ↔ store SKU mapping |
+| Billing | `billing_logs_list` | Wallet billing/recharge log entries |
+
+For totals use `dashboard_summary`; for row-level data use the matching list tool. Each tool's own description carries its exact filters — read it before calling.
+
+**Inventory tools**: some accounts additionally expose 8 `inventory_*` tools (stock overview, WMS inventory summary, in-transit batch details, stockout impact, purchase in-transit, arrival records, daily arrival impact projection, WMS receipts). They are granted per account and may not be enabled for yours — if they appear in your `tools/list`, use them (each tool's description explains its caliber); if absent, the account doesn't have inventory access yet (§8, §9). Do not call inventory tool names that are not in your `tools/list`.
+
+## 7. Usage conventions
+
+- **Read-only**: never attempt writes; there are none.
+- **Dates**: `YYYY-MM-DD` everywhere. Data exists from **2026-03-01** onward (preview cutoff) — earlier dates return `date_before_allowed_range`.
+- **Pagination**: `page` + `per_page`. Caps vary by tool (inventory caps at 100; some tools lower). Prefer narrowing with filters (SKU, status, date window) over paging deep.
+- **Rate limit**: per-credential, per-minute window (typically 60 req/min). On `429`, read the `Retry-After` value, wait exactly that long, retry **once**. Do not loop.
+- **Enums**: only constrain values the tool description explicitly lists (e.g. `owner_type: stock_up|regular`); leave everything else to the API.
+- **Data ownership**: the key decides the account. Do not pass `client_id` anywhere — tools reject tenant inputs; data is always the key owner's own.
+
+## 8. Error playbook (exact codes)
+
+| Response | Code / meaning                                                                                           | What to do                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 401      | `unauthorized` — key invalid, revoked, or malformed (e.g. pasted masked key with `*`)                    | Check the key for `*`; ask user to re-copy or reissue on Account → AI Skills. Fix the header, restart session. Do not retry unchanged |
+| 403      | `ai_mcp_disabled` — the AI MCP switch is off for this account                                            | User asks their account manager / customer service to enable **AI MCP** (portal Account → AI Skills shows the switch)                 |
+| 403      | `inventory_not_enabled` — inventory query not enabled for this account (tools usually won't even appear) | Not an error to fix by retrying. If the user needs inventory: contact customer service to request enablement                          |
+| 403      | `login_access_denied` — sub-account removed by parent                                                    | User must resolve at the main account level                                                                                           |
+| 429      | `rate_limit_exceeded`                                                                                    | Wait `Retry-After` seconds, retry once                                                                                                |
+| 422      | `invalid_date`                                                                                           | Send `YYYY-MM-DD`                                                                                                                     |
+| 422      | `date_before_allowed_range`                                                                              | Use dates ≥ 2026-03-01                                                                                                                |
+| 422      | `invalid_per_page` / `invalid_view` / `invalid_days` …                                                   | Correct the parameter per the tool description                                                                                        |
+| 404      | `resource_not_found` — no such resource, or predates 2026-03-01 cutoff                                   | Confirm identifier with the user; don't fabricate                                                                                     |
+| 5xx      | `upstream_unavailable` — data source temporarily down                                                    | Tell the user, retry after a pause                                                                                                    |
+
+## 9. FAQ
+
+- **"I only have the masked key."** → §3.1: user verifies email on the portal to reveal, then re-copies.
+- **"My old config has `key.secret` — do I need to redo setup?"** → No. Legacy format keeps working. Switching to key-only is recommended but optional; after editing the config, restart the session.
+- **"The secret was lost / shown once and not saved."** → With key-only auth you no longer need the secret for MCP at all. Only very old setups referenced it; if the user suspects leakage, they can refresh from the portal (invalidates the old secret for legacy configs only).
+- **"Why don't I see inventory tools?"** → The account hasn't been granted inventory access. Request enablement via customer service. Do not call inventory tool names blindly.
+- **"My user has several accounts / stores."** → One key = one account = one MCP connection. Register separate servers (e.g. `ns-client-store-a`, `ns-client-store-b`) with different keys.
+- **"Which domain do I use?"** → The exact domain the user logs into. Endpoints are per-domain but the account data is the same one.
+
+## 10. If nothing works
+
+Collect for support: the exact error `code`, the HTTP status, the portal domain, and the last 4 characters of the key (never the full key). Contact the user's account manager or DropshippingLite customer service.
+
+---
+
+*Guide version 1.0 · 2026-11-26 · Changes are tracked in [CHANGELOG.md](CHANGELOG.md)*
