@@ -1,6 +1,6 @@
 # DropshippingLite MCP
 
-> Read-only MCP (Model Context Protocol) server for DropshippingLite (NS Client) accounts. AI assistants connect via Streamable HTTP with a per-account access key (`Authorization: Bearer <access_key>`) to query orders, invoices, products, prices, purchase orders, SKU mappings, billing, and — where enabled — inventory. Strictly read-only; tenant-isolated per key.
+> Read-only MCP (Model Context Protocol) server for DropshippingLite (NS Client) accounts. AI assistants connect via Streamable HTTP with a per-account access key (`Authorization: Bearer <access_key>`) to query orders, invoices, products, prices, purchase orders, SKU mappings, billing, shipment tracking, and — where enabled — inventory. Strictly read-only; tenant-isolated per key.
 
 ## Setup
 

@@ -97,11 +97,11 @@ Any client supporting **Streamable HTTP** transport works: point it at `https://
 
 ## 5. Verify the connection
 
-1. Run `tools/list` (or check the tool panel). Expect ~10 general tools; some accounts additionally expose 8 `inventory_*` tools (see §6).
+1. Run `tools/list` (or check the tool panel). Expect ~11 general tools; some accounts additionally expose 8 `inventory_*` tools (see §6).
 2. **Call `dashboard_summary`** with no arguments. It is the cheapest call and doubles as a credential check. If it returns real numbers (balance, unpaid invoice count), the connection works end to end.
 3. Caveat: `claude mcp list` showing ✔ only means the **handshake** succeeded — it does NOT prove the credential is valid. The `dashboard_summary` call is the real proof.
 
-## 6. Tool catalog (18 tools)
+## 6. Tool catalog (11 tools)
 
 | Domain | Tool | Answers questions about |
 |---|---|---|
@@ -113,8 +113,11 @@ Any client supporting **Streamable HTTP** transport works: point it at `https://
 | Purchasing | `purchase_orders_list` | Purchase orders |
 | SKU mapping | `sku_mappings_list` | Internal SKU ↔ store SKU mapping |
 | Billing | `billing_logs_list` | Wallet billing/recharge log entries |
+| Tracking | `tracking_get` | Shipment tracking for one tracking number: display status code, latest event, full timeline (newest first), snapshot `updated_at` |
 
 For totals use `dashboard_summary`; for row-level data use the matching list tool. Each tool's own description carries its exact filters — read it before calling.
+
+**Tracking**: `tracking_get` is available to every account (no extra enablement). It reads a synchronized snapshot only and never refreshes carriers. `no_events` in the result means no visible synchronized events — it is not proof of pickup, delivery, or loss. Judge freshness by `updated_at`, and never invent an ETA, location, or timezone. Pass a tracking number, not an order name — if you only have an order name, call `orders_list` first to find its shipment number, and clarify with the user if there are multiple shipments.
 
 **Inventory tools**: some accounts additionally expose 8 `inventory_*` tools (stock overview, WMS inventory summary, in-transit batch details, stockout impact, purchase in-transit, arrival records, daily arrival impact projection, WMS receipts). They are granted per account and may not be enabled for yours — if they appear in your `tools/list`, use them (each tool's description explains its caliber); if absent, the account doesn't have inventory access yet (§8, §9). Do not call inventory tool names that are not in your `tools/list`.
 
@@ -157,4 +160,4 @@ Collect for support: the exact error `code`, the HTTP status, the portal domain,
 
 ---
 
-*Guide version 1.0 · 2026-11-26 · Changes are tracked in [CHANGELOG.md](CHANGELOG.md)*
+*Guide version 1.1 · 2026-11-30 · Changes are tracked in [CHANGELOG.md](CHANGELOG.md)*

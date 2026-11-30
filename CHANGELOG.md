@@ -4,6 +4,12 @@ All notable changes to the DropshippingLite MCP service and its published docume
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates are YYYY-MM-DD.
 
+## [1.1.0] — 2026-11-30
+
+### Added
+
+- `tracking_get` general tool (now 11 general tools): read-only shipment tracking for one customer-visible tracking number — returns the display status code, latest event, full timeline (newest first), and the snapshot `updated_at`. Pass a tracking number, not an order name (resolve order names via `orders_list` first). The tool reads a synchronized snapshot only and never refreshes carriers; `no_events` means no visible synchronized events, not proof of pickup, delivery, or loss.
+
 ## [1.0.0] — 2026-11-26
 
 ### Added
