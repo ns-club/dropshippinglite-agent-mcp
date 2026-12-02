@@ -6,13 +6,16 @@ This repository is the **single source of truth for MCP changes**: whenever the 
 
 ## Start here
 
-- **[DropshippingLite-MCP-Setup-Guide.md](DropshippingLite-MCP-Setup-Guide.md)** — the complete setup guide. Send this file to your AI assistant (Claude Code, Cursor, ChatGPT, Windsurf, …) and ask it to follow the steps. It covers:
+- **[DropshippingLite-MCP-Setup-Guide.md](DropshippingLite-MCP-Setup-Guide.md)** — the complete setup guide, organized into two paths:
 
-  - where to get your Access Key (portal → Account → AI Skills)
-  - endpoint and authentication (`Authorization: Bearer <access_key>`; legacy `key.secret` still accepted)
-  - installation for Claude Code, Cursor, and any Streamable HTTP MCP client
-  - connection verification, the full tool catalog, usage conventions
-  - an error playbook with exact error codes, and an FAQ
+  - **Path A — claude.ai (web) via OAuth**: get your per-account Client ID (portal → Account → AI Skills) and add the custom connector in claude.ai — a 5-minute browser flow
+  - **Path B — API key**: send the file to your AI assistant (Claude Code, Cursor, ChatGPT, Windsurf, …) and ask it to follow the steps. It covers:
+
+    - where to get your Access Key (portal → Account → AI Skills)
+    - endpoint and authentication (`Authorization: Bearer <access_key>`; legacy `key.secret` still accepted)
+    - installation for Claude Code, Cursor, and any Streamable HTTP MCP client
+    - connection verification, the full tool catalog, usage conventions
+    - an error playbook with exact error codes, and an FAQ
 
 ## For AI assistants
 
