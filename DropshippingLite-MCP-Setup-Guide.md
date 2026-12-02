@@ -1,8 +1,13 @@
-# NS Client MCP — Setup Guide for AI Assistants
+# NS Client MCP — Setup Guide
 
-> **For humans**: send this file to your AI assistant (Claude Code, Cursor, ChatGPT, …) and ask it to follow the steps — no manual setup needed on your side.
+> **Which path applies to you?**
 >
-> **TO THE AI READING THIS DOCUMENT**: You are helping your user connect their DropshippingLite account to you via MCP. Follow this guide top to bottom. Everything here is verified against the live service. If any step fails, jump to **§8 Error playbook** before retrying — do not retry blindly.
+> - **claude.ai (web app)** → follow **§2 Path A — claude.ai via OAuth**. It is a 5-minute browser flow done by you; no config files, no terminal.
+> - **Claude Code, Cursor, or any other local MCP client** → follow **§3 Path B — API key**: send this file to your AI assistant and ask it to follow the steps — no manual setup needed on your side.
+>
+> Both paths connect to the same strictly read-only MCP service with the same tools.
+>
+> **TO THE AI READING THIS DOCUMENT**: You are helping your user connect their DropshippingLite account to you via MCP. If your user is connecting **claude.ai**, do not attempt Path B — point them at §2 instead. Otherwise follow this guide top to bottom (Path B). Everything here is verified against the live service. If any step fails, jump to **§8 Error playbook** before retrying — do not retry blindly.
 
 ---
 
@@ -13,18 +18,52 @@ You are registering an MCP (Model Context Protocol) server named `ns-client` int
 Key facts:
 
 - The server is **strictly read-only**. You cannot place orders, pay invoices, edit stock, or change anything. All tools are GET queries.
-- The endpoint is served over **Streamable HTTP** with **per-account authentication** — one access key = one account's data, fully tenant-isolated.
+- The endpoint is served over **Streamable HTTP** with **per-account authentication** — one account = one connection, fully tenant-isolated.
+- Authentication comes in two forms: a **per-account OAuth Client ID** (Path A, for claude.ai) or a **per-account access key** (Path B, for local clients).
 
-## 2. What you need from the user (ask before installing)
+## 2. Path A — claude.ai (web) via OAuth
+
+Use this path for the claude.ai web app (Custom Connectors). OAuth means claude.ai receives a short-lived token through a sign-in window — no long-lived key is stored in claude.ai. Local clients (Claude Code, Cursor, …) should use Path B instead.
+
+**What you need:** your Client ID (§2.1) and the portal domain you log into.
+
+OAuth is enabled per account. If you don't see the OAuth section on **Account → AI Skills**, contact your account manager to enable it first.
+
+### 2.1 Get your Client ID from the portal
+
+1. Log into your DropshippingLite portal.
+2. Go to **Account → AI Skills** and find the **Connect via Claude.ai (OAuth)** section.
+3. The Client ID looks like `oc_xxxxxxxxxxxx`. If it is shown masked, click the reveal icon and complete the email verification (a 6-digit code is sent to your account email), then copy the full Client ID.
+
+The Client ID is not a secret, but it is **account-specific**: connecting still requires signing in with your own account, and it only ever exposes your own data. Don't reuse one account's Client ID for another account or store — connect each account separately.
+
+### 2.2 Add the custom connector in claude.ai (5 steps)
+
+1. Open **claude.ai/plugins**. Choose **Plugins**, click **Add**, then **Add custom connector**.
+2. Enter a name (e.g. `DropshippingLite`). Paste the MCP server URL `https://<portal domain>/mcp` and click **Continue**.
+3. Keep **Sign in now**. Choose **Use your own OAuth client** and paste your Client ID from §2.1.
+4. Leave the **client secret** field empty.
+5. Click **Add**. A sign-in window opens on your portal — sign in and click **Agree** on the consent page.
+
+### 2.3 Verify and day-to-day
+
+- The connector's tools appear in claude.ai once connected (a read-only set — see §6 Tool catalog).
+- Ask: *"What's my account balance?"* If `dashboard_summary` returns real numbers, you are connected end to end.
+- Tokens are short-lived and refresh automatically — you only see the sign-in window again if the session fully expires.
+- To revoke access: remove the connector in claude.ai, or ask your account manager to disable OAuth for the account. Revoking takes effect immediately.
+
+## 3. Path B — API key: prerequisites and endpoint
+
+### 3.1 What you need from the user (ask before installing)
 
 | # | Item | How the user gets it |
 |---|---|---|
-| 1 | **Access Key** — starts with `ak_` followed by ~20 characters, e.g. `ak_9xK4mTqR7vB2nW8zJeHc` | Portal → **Account → AI Skills** tab. See §3.1 if the key shown is masked |
+| 1 | **Access Key** — starts with `ak_` followed by ~20 characters, e.g. `ak_9xK4mTqR7vB2nW8zJeHc` | Portal → **Account → AI Skills** tab. See §3.3 if the key shown is masked |
 | 2 | **Portal domain** — the website domain the user logs into | Ask: "Which DropshippingLite site do you log into?" (e.g. `my.dropshippinglite.com`, `app.temudropship.com`, `merchantpal.app`). The MCP endpoint must use **the same domain** |
 
 Do not proceed until you have both. **Never guess or construct an access key.**
 
-## 3. Endpoint and authentication
+### 3.2 Endpoint and authentication
 
 - **Endpoint**: `https://<portal domain>/mcp`
 - **Authentication**: HTTP header on every request —
@@ -33,7 +72,7 @@ Do not proceed until you have both. **Never guess or construct an access key.**
   ```
 - **Legacy format still accepted**: `Authorization: Bearer <access_key>.<secret>` (configs created before the single-key scheme keep working unchanged; the secret part is no longer separately verified).
 
-### 3.1 If the key the user shows you is masked
+### 3.3 If the key the user shows you is masked
 
 On the portal the key is displayed **masked** for security, like:
 
@@ -47,7 +86,7 @@ If the key contains `*` characters, **it is not usable yet**. Tell the user:
 
 The full key is shown for the current session only — the user should copy it immediately.
 
-### 3.2 Security rules for YOU (the AI) — mandatory
+### 3.4 Security rules for YOU (the AI) — mandatory
 
 - Treat the access key as a **credential**: it grants read access to the whole account.
 - **Never print the full key** in your chat output, logs, or file contents. Refer to it as "your key ending in `<last 4 chars>`".
@@ -134,6 +173,7 @@ For totals use `dashboard_summary`; for row-level data use the matching list too
 
 | Response | Code / meaning                                                                                           | What to do                                                                                                                            |
 | -------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| claude.ai | Connector fails to add, or the portal sign-in / consent fails — Client ID masked or wrong, or OAuth not enabled for the account | Re-copy the full Client ID (§2.1); confirm the OAuth section exists on Account → AI Skills; confirm the MCP URL uses the same domain you log into; then remove and re-add the connector |
 | 401      | `unauthorized` — key invalid, revoked, or malformed (e.g. pasted masked key with `*`)                    | Check the key for `*`; ask user to re-copy or reissue on Account → AI Skills. Fix the header, restart session. Do not retry unchanged |
 | 403      | `ai_mcp_disabled` — the AI MCP switch is off for this account                                            | User asks their account manager / customer service to enable **AI MCP** (portal Account → AI Skills shows the switch)                 |
 | 403      | `inventory_not_enabled` — inventory query not enabled for this account (tools usually won't even appear) | Not an error to fix by retrying. If the user needs inventory: contact customer service to request enablement                          |
@@ -147,7 +187,11 @@ For totals use `dashboard_summary`; for row-level data use the matching list too
 
 ## 9. FAQ
 
-- **"I only have the masked key."** → §3.1: user verifies email on the portal to reveal, then re-copies.
+- **"Which path should I use?"** → claude.ai web app: Path A (§2). Claude Code / Cursor / other local clients: Path B (§3).
+- **"I don't see the Connect via Claude.ai (OAuth) section."** → OAuth is enabled per account; contact your account manager or customer service to enable it.
+- **"claude.ai asks for a client secret."** → Leave it empty. The connector works with just the Client ID.
+- **"The claude.ai sign-in window fails or the consent page errors."** → Confirm you pasted the full (unmasked) Client ID and that the MCP URL uses the same domain you log into. Then remove and re-add the connector (§2.2).
+- **"I only have the masked key."** → §3.3: user verifies email on the portal to reveal, then re-copies.
 - **"My old config has `key.secret` — do I need to redo setup?"** → No. Legacy format keeps working. Switching to key-only is recommended but optional; after editing the config, restart the session.
 - **"The secret was lost / shown once and not saved."** → With key-only auth you no longer need the secret for MCP at all. Only very old setups referenced it; if the user suspects leakage, they can refresh from the portal (invalidates the old secret for legacy configs only).
 - **"Why don't I see inventory tools?"** → The account hasn't been granted inventory access. Request enablement via customer service. Do not call inventory tool names blindly.
@@ -160,4 +204,4 @@ Collect for support: the exact error `code`, the HTTP status, the portal domain,
 
 ---
 
-*Guide version 1.1 · 2026-11-30 · Changes are tracked in [CHANGELOG.md](CHANGELOG.md)*
+*Guide version 1.2 · 2026-12-02 · Changes are tracked in [CHANGELOG.md](CHANGELOG.md)*

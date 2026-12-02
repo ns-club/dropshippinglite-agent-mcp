@@ -4,6 +4,13 @@ All notable changes to the DropshippingLite MCP service and its published docume
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates are YYYY-MM-DD.
 
+## [1.2.0] — 2026-12-02
+
+### Added
+
+- **claude.ai (web) connection path via OAuth Custom Connector** (guide Path A): per-account Client ID revealed on the portal (Account → AI Skills, email verification for the masked value), then a 5-step connector setup in claude.ai — "Use your own OAuth client", client secret left empty, portal sign-in and consent. Short-lived tokens with automatic refresh; per-account enablement (contact the account manager if the OAuth section is not visible).
+- The setup guide is now organized into two paths: **Path A — claude.ai via OAuth** and **Path B — API key for Claude Code / Cursor / generic Streamable HTTP clients** (Path B behavior unchanged).
+
 ## [1.1.0] — 2026-11-30
 
 ### Added
