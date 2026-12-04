@@ -4,6 +4,17 @@ All notable changes to the DropshippingLite MCP service and its published docume
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates are YYYY-MM-DD.
 
+## [1.3.0] — 2026-12-04
+
+### Added
+
+- `products_sku_stock` in the general tool catalog, with product-list chaining, variant pagination, recorded-stock meanings, bundle component fields, and the `stock_display_disabled` error.
+
+### Changed
+
+- Distinguished ordinary product variant stock from separately enabled inventory-analysis tools; clarified manual SKU rows with no product ID and avoided interpreting missing stock as zero.
+- Documented same-credential session ownership for HTTP `DELETE`, successful closure (`204`), credential mismatch (`401`), and unknown or idle-expired sessions (`404`).
+
 ## [1.2.0] — 2026-12-02
 
 ### Added

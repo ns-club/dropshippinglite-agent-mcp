@@ -1,10 +1,10 @@
 # DropshippingLite MCP
 
-> Read-only MCP (Model Context Protocol) server for DropshippingLite (NS Client) accounts. AI assistants connect via Streamable HTTP: claude.ai (web) uses OAuth with a per-account Client ID (custom connector), while local clients (Claude Code, Cursor, …) use a per-account access key (`Authorization: Bearer <access_key>`). Query orders, invoices, products, prices, purchase orders, SKU mappings, billing, shipment tracking, and — where enabled — inventory. Strictly read-only; tenant-isolated per account.
+> Read-only MCP (Model Context Protocol) server for DropshippingLite (NS Client) accounts. AI assistants connect via Streamable HTTP: claude.ai (web) uses OAuth with a per-account Client ID (custom connector), while local clients (Claude Code, Cursor, …) use a per-account access key (`Authorization: Bearer <access_key>`). Query orders, invoices, products, per-variant recorded stock with bundle components, prices, purchase orders, SKU mappings, billing, shipment tracking, and — where enabled — inventory analysis. Chain products_list with products_sku_stock; stock display and inventory-analysis access are separate. Strictly read-only; tenant-isolated per account.
 
 ## Setup
 
-- [DropshippingLite-MCP-Setup-Guide.md](https://raw.githubusercontent.com/ns-club/dropshippinglite-agent-mcp/master/DropshippingLite-MCP-Setup-Guide.md): Complete setup guide — Path A (claude.ai via OAuth custom connector) and Path B (API key for Claude Code / Cursor / generic Streamable HTTP clients), plus verification, tool catalog, usage conventions, error playbook, and FAQ.
+- [DropshippingLite-MCP-Setup-Guide.md](https://raw.githubusercontent.com/ns-club/dropshippinglite-agent-mcp/master/DropshippingLite-MCP-Setup-Guide.md): Complete setup guide — Path A (claude.ai via OAuth custom connector) and Path B (API key for Claude Code / Cursor / generic Streamable HTTP clients), plus verification, product variant stock, authenticated session closure, tool catalog, usage conventions, error playbook, and FAQ.
 
 ## Reference
 
