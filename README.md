@@ -15,6 +15,8 @@ This repository is the **single source of truth for MCP changes**: whenever the 
     - endpoint and authentication (`Authorization: Bearer <access_key>`; legacy `key.secret` still accepted)
     - installation for Claude Code, Cursor, and any Streamable HTTP MCP client
     - connection verification, the full tool catalog, usage conventions
+    - product-list to variant-stock queries, bundle components, pagination, and missing-stock meanings
+    - the distinction between product stock display and inventory-analysis access, plus authenticated session closure
     - an error playbook with exact error codes, and an FAQ
 
 ## For AI assistants

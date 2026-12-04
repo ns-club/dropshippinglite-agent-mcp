@@ -7,7 +7,7 @@
 >
 > Both paths connect to the same strictly read-only MCP service with the same tools.
 >
-> **TO THE AI READING THIS DOCUMENT**: You are helping your user connect their DropshippingLite account to you via MCP. If your user is connecting **claude.ai**, do not attempt Path B — point them at §2 instead. Otherwise follow this guide top to bottom (Path B). Everything here is verified against the live service. If any step fails, jump to **§8 Error playbook** before retrying — do not retry blindly.
+> **TO THE AI READING THIS DOCUMENT**: You are helping your user connect their DropshippingLite account to you via MCP. If your user is connecting **claude.ai**, do not attempt Path B — point them at §2 instead. Otherwise follow this guide top to bottom (Path B). Tool availability depends on the deployed version and account settings. If any step fails, jump to **§8 Error playbook** before retrying — do not retry blindly.
 
 ---
 
@@ -134,13 +134,15 @@ Then **restart the client** (same not-hot-loaded rule).
 
 Any client supporting **Streamable HTTP** transport works: point it at `https://<portal domain>/mcp` and send the `Authorization: Bearer <access_key>` header with every request. MCP session handling (initialize / `Mcp-Session-Id`) is standard.
 
+Sessions belong to the exact authorization header used to initialize them. Use the same header when querying or closing a session; switching credentials requires a new session. An authenticated `DELETE` with that session's `Mcp-Session-Id` returns `204` when it closes the session. Another credential cannot close it (`401`); an unknown or idle-expired session returns `404`. Initialize again after expiry instead of repeatedly reusing the old session ID.
+
 ## 5. Verify the connection
 
-1. Run `tools/list` (or check the tool panel). Expect ~11 general tools; some accounts additionally expose 8 `inventory_*` tools (see §6).
+1. Run `tools/list` (or check the tool panel). Expect ~12 general tools; some accounts additionally expose 8 `inventory_*` tools (see §6). A listed tool can still require an account setting before a query is permitted.
 2. **Call `dashboard_summary`** with no arguments. It is the cheapest call and doubles as a credential check. If it returns real numbers (balance, unpaid invoice count), the connection works end to end.
 3. Caveat: `claude mcp list` showing ✔ only means the **handshake** succeeded — it does NOT prove the credential is valid. The `dashboard_summary` call is the real proof.
 
-## 6. Tool catalog (11 tools)
+## 6. Tool catalog (12 general tools)
 
 | Domain | Tool | Answers questions about |
 |---|---|---|
@@ -148,6 +150,7 @@ Any client supporting **Streamable HTTP** transport works: point it at `https://
 | Orders | `orders_list` | Order list with filters (status, dates). Order-level details |
 | Invoices | `invoices_list`, `invoices_get` | Invoice list and single invoice detail |
 | Products | `products_list` | Product/SKU list, stock preparation state |
+| Products | `products_sku_stock` | Recorded stock for each variant of one product, including bundle component details |
 | Products | `products_sku_prices`, `products_sku_price_filters` | SKU pricing and its filter dimensions |
 | Purchasing | `purchase_orders_list` | Purchase orders |
 | SKU mapping | `sku_mappings_list` | Internal SKU ↔ store SKU mapping |
@@ -158,7 +161,17 @@ For totals use `dashboard_summary`; for row-level data use the matching list too
 
 **Tracking**: `tracking_get` is available to every account (no extra enablement). It reads a synchronized snapshot only and never refreshes carriers. `no_events` in the result means no visible synchronized events — it is not proof of pickup, delivery, or loss. Judge freshness by `updated_at`, and never invent an ETA, location, or timezone. Pass a tracking number, not an order name — if you only have an order name, call `orders_list` first to find its shipment number, and clarify with the user if there are multiple shipments.
 
-**Inventory tools**: some accounts additionally expose 8 `inventory_*` tools (stock overview, WMS inventory summary, in-transit batch details, stockout impact, purchase in-transit, arrival records, daily arrival impact projection, WMS receipts). They are granted per account and may not be enabled for yours — if they appear in your `tools/list`, use them (each tool's description explains its caliber); if absent, the account doesn't have inventory access yet (§8, §9). Do not call inventory tool names that are not in your `tools/list`.
+**Product variant stock**: for an ordinary request such as "Show the stock of each color and size", first use `products_list` to find the product, then pass its positive integer `id` to `products_sku_stock`. Ask the user to choose only if several products match; the user does not need to know the ID. Manual SKU rows with `id: null` already contain stock information in `products_list` and are not valid product IDs for the detail tool.
+
+- Input: `id` is required; `page` and `per_page` are optional positive integers. Defaults are page 1 and 10 variants; `per_page` is capped at 20.
+- Output: `product_id`, `title`, `variants`, `total_count`, `page`, `per_page`, `total_pages`, `has_more`, `returned_row_count`, and `pagination_basis: variants`. Follow `has_more` before claiming that all variants have been listed.
+- Variant rows include `id`, `image`, `title`, the customer's `sku`, mapped `internal_sku`, `stock`, `bundle`, and `bundle_items`. Bundle rows also expose `components` and, where available, `bottleneck_sku`.
+- `stock: 0` is recorded zero stock; negative values remain negative. `stock: null` means no stock record or no internal mapping, not zero. Rows sharing an `internal_sku` must not be added as separate inventory pools.
+- Bundle components show `required_quantity`, `stock`, and `support_sets`. Bundle stock takes the minimum supportable sets among components with stock records; components with missing stock are excluded from that calculation. Flag incomplete component data instead of promising that complete kits are available.
+- These values use the same recorded-stock source as the customer portal's SKU dialog. They are not demand-deducted availability, in-transit stock, or a guarantee of real-time warehouse stock. Do not call `inventory_stock_overview` to double-check an ordinary product-stock answer or ask the user to enable unrelated analysis tools.
+- Queries require the account's stock-display setting and follow the product API's preview cutoff and existing exemptions. They remain limited to the authenticated account's products and stock.
+
+**Inventory analysis tools**: some accounts additionally expose 8 `inventory_*` tools (stock overview, WMS inventory summary, in-transit batch details, stockout impact, purchase in-transit, arrival records, daily arrival impact projection, WMS receipts). These serve explicit demand, stock-up, warehouse, or replenishment analysis and have separate per-account access. If they appear in `tools/list`, read their descriptions before use; if absent, do not call their names (§8, §9). Their visibility does not control whether `products_sku_stock` is listed, and product-stock display has its own setting.
 
 ## 7. Usage conventions
 
@@ -176,6 +189,7 @@ For totals use `dashboard_summary`; for row-level data use the matching list too
 | claude.ai | Connector fails to add, or the portal sign-in / consent fails — Client ID masked or wrong, or OAuth not enabled for the account | Re-copy the full Client ID (§2.1); confirm the OAuth section exists on Account → AI Skills; confirm the MCP URL uses the same domain you log into; then remove and re-add the connector |
 | 401      | `unauthorized` — key invalid, revoked, or malformed (e.g. pasted masked key with `*`)                    | Check the key for `*`; ask user to re-copy or reissue on Account → AI Skills. Fix the header, restart session. Do not retry unchanged |
 | 403      | `ai_mcp_disabled` — the AI MCP switch is off for this account                                            | User asks their account manager / customer service to enable **AI MCP** (portal Account → AI Skills shows the switch)                 |
+| 403      | `stock_display_disabled` — product SKU stock display is off for this account                             | Contact the account manager or customer service about stock display. Do not retry unchanged or switch to an unrelated inventory tool |
 | 403      | `inventory_not_enabled` — inventory query not enabled for this account (tools usually won't even appear) | Not an error to fix by retrying. If the user needs inventory: contact customer service to request enablement                          |
 | 403      | `login_access_denied` — sub-account removed by parent                                                    | User must resolve at the main account level                                                                                           |
 | 429      | `rate_limit_exceeded`                                                                                    | Wait `Retry-After` seconds, retry once                                                                                                |
@@ -194,7 +208,8 @@ For totals use `dashboard_summary`; for row-level data use the matching list too
 - **"I only have the masked key."** → §3.3: user verifies email on the portal to reveal, then re-copies.
 - **"My old config has `key.secret` — do I need to redo setup?"** → No. Legacy format keeps working. Switching to key-only is recommended but optional; after editing the config, restart the session.
 - **"The secret was lost / shown once and not saved."** → With key-only auth you no longer need the secret for MCP at all. Only very old setups referenced it; if the user suspects leakage, they can refresh from the portal (invalidates the old secret for legacy configs only).
-- **"Why don't I see inventory tools?"** → The account hasn't been granted inventory access. Request enablement via customer service. Do not call inventory tool names blindly.
+- **"How do I check each product variant's stock?"** → Ask naturally by product name. The AI can chain `products_list` and `products_sku_stock`; it only needs you to choose when several products match.
+- **"Why don't I see inventory tools?"** → The account hasn't been granted inventory-analysis access. Ordinary product variant stock uses `products_sku_stock` instead, subject to stock-display permission. Do not call absent inventory tool names blindly.
 - **"My user has several accounts / stores."** → One key = one account = one MCP connection. Register separate servers (e.g. `ns-client-store-a`, `ns-client-store-b`) with different keys.
 - **"Which domain do I use?"** → The exact domain the user logs into. Endpoints are per-domain but the account data is the same one.
 
@@ -204,4 +219,4 @@ Collect for support: the exact error `code`, the HTTP status, the portal domain,
 
 ---
 
-*Guide version 1.2 · 2026-12-02 · Changes are tracked in [CHANGELOG.md](CHANGELOG.md)*
+*Guide version 1.3 · 2026-12-04 · Changes are tracked in [CHANGELOG.md](CHANGELOG.md)*
