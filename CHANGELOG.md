@@ -4,6 +4,18 @@ All notable changes to the DropshippingLite MCP service and its published docume
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates are YYYY-MM-DD.
 
+## [1.4.0] — 2026-12-19
+
+### Added
+
+- `client_image_quote`: account-enabled, read-only image-product quoting with a one-to-five product limit, up to five country codes and five quantities, and explicit quantity-total prices.
+- Guidance for unavailable freight/prices, service-owned neutral shipping labels, minimum-order references, visual image review, and image-quote access and timeout errors.
+
+### Changed
+
+- Clarified that image quoting uses a read-only POST rather than GET, and that optional feedback submission requires the customer's explicit approval and does not change orders, payments, or stock.
+- Updated the tool catalog, index summaries, and setup-guide version; replaced an access-key example with an unmistakable placeholder.
+
 ## [1.3.0] — 2026-12-04
 
 ### Added
