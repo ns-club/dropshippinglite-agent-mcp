@@ -16,8 +16,13 @@ This repository is the **single source of truth for MCP changes**: whenever the 
     - installation for Claude Code, Cursor, and any Streamable HTTP MCP client
     - connection verification, the full tool catalog, usage conventions
     - product-list to variant-stock queries, bundle components, pagination, and missing-stock meanings
+    - per-account image-product quotes, quantity-total prices, neutral shipping options, and unavailable-price meanings
     - the distinction between product stock display and inventory-analysis access, plus authenticated session closure
     - an error playbook with exact error codes, and an FAQ
+
+## Image-product quotes
+
+Where enabled for the account, `client_image_quote` accepts a customer-owned image URL, up to five country codes, up to five quantities, and a product limit of one to five. Product prices are totals for the requested quantity. Missing freight is not free shipping, neutral option labels do not identify carriers, and quotes create no order or payment. Inspect product images before sharing a result. See the setup guide for the complete input contract and error playbook.
 
 ## For AI assistants
 

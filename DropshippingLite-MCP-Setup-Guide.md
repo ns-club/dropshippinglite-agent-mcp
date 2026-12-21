@@ -5,7 +5,7 @@
 > - **claude.ai (web app)** → follow **§2 Path A — claude.ai via OAuth**. It is a 5-minute browser flow done by you; no config files, no terminal.
 > - **Claude Code, Cursor, or any other local MCP client** → follow **§3 Path B — API key**: send this file to your AI assistant and ask it to follow the steps — no manual setup needed on your side.
 >
-> Both paths connect to the same strictly read-only MCP service with the same tools.
+> Both paths connect to the same account-isolated MCP service. Business queries are read-only; an optional feedback tool submits feedback only when the customer explicitly requests it.
 >
 > **TO THE AI READING THIS DOCUMENT**: You are helping your user connect their DropshippingLite account to you via MCP. If your user is connecting **claude.ai**, do not attempt Path B — point them at §2 instead. Otherwise follow this guide top to bottom (Path B). Tool availability depends on the deployed version and account settings. If any step fails, jump to **§8 Error playbook** before retrying — do not retry blindly.
 
@@ -17,7 +17,7 @@ You are registering an MCP (Model Context Protocol) server named `ns-client` int
 
 Key facts:
 
-- The server is **strictly read-only**. You cannot place orders, pay invoices, edit stock, or change anything. All tools are GET queries.
+- Business queries cannot place orders, pay invoices, or edit stock. Most use GET; `client_image_quote` is a read-only POST query. If `feedback_submit` is exposed, use it only for feedback the customer explicitly approves, never automatically when a query fails.
 - The endpoint is served over **Streamable HTTP** with **per-account authentication** — one account = one connection, fully tenant-isolated.
 - Authentication comes in two forms: a **per-account OAuth Client ID** (Path A, for claude.ai) or a **per-account access key** (Path B, for local clients).
 
@@ -58,7 +58,7 @@ The Client ID is not a secret, but it is **account-specific**: connecting still 
 
 | # | Item | How the user gets it |
 |---|---|---|
-| 1 | **Access Key** — starts with `ak_` followed by ~20 characters, e.g. `ak_9xK4mTqR7vB2nW8zJeHc` | Portal → **Account → AI Skills** tab. See §3.3 if the key shown is masked |
+| 1 | **Access Key** — starts with `ak_` followed by ~20 characters, e.g. `ak_xxxxxxxx` | Portal → **Account → AI Skills** tab. See §3.3 if the key shown is masked |
 | 2 | **Portal domain** — the website domain the user logs into | Ask: "Which DropshippingLite site do you log into?" (e.g. `my.dropshippinglite.com`, `app.temudropship.com`, `merchantpal.app`). The MCP endpoint must use **the same domain** |
 
 Do not proceed until you have both. **Never guess or construct an access key.**
@@ -138,11 +138,11 @@ Sessions belong to the exact authorization header used to initialize them. Use t
 
 ## 5. Verify the connection
 
-1. Run `tools/list` (or check the tool panel). Expect ~12 general tools; some accounts additionally expose 8 `inventory_*` tools (see §6). A listed tool can still require an account setting before a query is permitted.
+1. Run `tools/list` (or check the tool panel). A current deployment may expose about 14 general tools, including image quoting and feedback; some accounts additionally expose 8 `inventory_*` tools (see §6). Availability depends on the deployed version and account settings. A listed tool can still require permission before a query is allowed.
 2. **Call `dashboard_summary`** with no arguments. It is the cheapest call and doubles as a credential check. If it returns real numbers (balance, unpaid invoice count), the connection works end to end.
 3. Caveat: `claude mcp list` showing ✔ only means the **handshake** succeeded — it does NOT prove the credential is valid. The `dashboard_summary` call is the real proof.
 
-## 6. Tool catalog (12 general tools)
+## 6. Tool catalog (14 general tools, subject to release and account access)
 
 | Domain | Tool | Answers questions about |
 |---|---|---|
@@ -156,8 +156,21 @@ Sessions belong to the exact authorization header used to initialize them. Use t
 | SKU mapping | `sku_mappings_list` | Internal SKU ↔ store SKU mapping |
 | Billing | `billing_logs_list` | Wallet billing/recharge log entries |
 | Tracking | `tracking_get` | Shipment tracking for one tracking number: display status code, latest event, full timeline (newest first), snapshot `updated_at` |
+| Image quote | `client_image_quote` | Similar products and reference quotes from a customer-owned image URL; requires image-quote access |
+| Feedback | `feedback_submit` | Submit feedback only at the customer's explicit request; does not alter orders, payments, or stock |
 
 For totals use `dashboard_summary`; for row-level data use the matching list tool. Each tool's own description carries its exact filters — read it before calling.
+
+**Image quotes**: `client_image_quote` is a read-only query, not a request to create or publish a quotation. It uses the same account connection as the other tools, but requires separate image-quote access.
+
+- Input: `image_url` is a customer-owned HTTP/HTTPS image URL. Use 1–5 two-letter `countries`, 1–5 positive integer `quantities`, and optional `top_k` from 1 to 5 (default 5). Duplicate countries and quantities are removed. An oversized combination is rejected rather than silently truncated.
+- Example arguments: `{"image_url":"https://images.example.com/product.jpg","countries":["US","GB"],"quantities":[1,10],"top_k":3}`. Never add an account identifier or a price to the request.
+- The result contains up to five similar products; a match score does not prove an exact match. Variant groups and shipping options are nested within each product and do not count as extra products. Fewer matches are returned as-is, not padded with external recommendations.
+- `product_price` is the product total for the returned `quantity`, for both catalog and external results. `shipping_price` is freight, and `full_price` is the combined total when available. A null price means unavailable, never free shipping or a free item.
+- Shipping labels such as `Shipping Option A1B2C3D4E5F6` are neutral, service-assigned identifiers. Keep them unchanged; do not infer a carrier or promised speed from their wording. A product-only or shipping-unavailable result is not an all-inclusive quote.
+- The response includes English text fields and image URLs. Missing English text stays empty; do not invent translations or specifications. Images are not automatically cleared of text or watermarks: inspect product and variant images before sharing a quote.
+- Quotes below `min_order_quantity` are reference calculations, not confirmation that the requested quantity can be ordered. No quote, order, approval task, or payment is created.
+- If the tool is absent or returns `image_quote_not_enabled`, contact support about account access. Do not switch credentials or try to pass another account's identifier.
 
 **Tracking**: `tracking_get` is available to every account (no extra enablement). It reads a synchronized snapshot only and never refreshes carriers. `no_events` in the result means no visible synchronized events — it is not proof of pickup, delivery, or loss. Judge freshness by `updated_at`, and never invent an ETA, location, or timezone. Pass a tracking number, not an order name — if you only have an order name, call `orders_list` first to find its shipment number, and clarify with the user if there are multiple shipments.
 
@@ -175,8 +188,8 @@ For totals use `dashboard_summary`; for row-level data use the matching list too
 
 ## 7. Usage conventions
 
-- **Read-only**: never attempt writes; there are none.
-- **Dates**: `YYYY-MM-DD` everywhere. Data exists from **2026-03-01** onward (preview cutoff) — earlier dates return `date_before_allowed_range`.
+- **Read-only business queries**: do not create orders, pay, or change stock. Image quoting uses a read-only POST; it is not a business write. Optional feedback submission requires the customer's explicit request and approval.
+- **Dates**: dated account-record queries use `YYYY-MM-DD` and the **2026-03-01** preview cutoff; earlier dates return `date_before_allowed_range`. Image quoting takes no date filter.
 - **Pagination**: `page` + `per_page`. Caps vary by tool (inventory caps at 100; some tools lower). Prefer narrowing with filters (SKU, status, date window) over paging deep.
 - **Rate limit**: per-credential, per-minute window (typically 60 req/min). On `429`, read the `Retry-After` value, wait exactly that long, retry **once**. Do not loop.
 - **Enums**: only constrain values the tool description explicitly lists (e.g. `owner_type: stock_up|regular`); leave everything else to the API.
@@ -197,6 +210,10 @@ For totals use `dashboard_summary`; for row-level data use the matching list too
 | 422      | `date_before_allowed_range`                                                                              | Use dates ≥ 2026-03-01                                                                                                                |
 | 422      | `invalid_per_page` / `invalid_view` / `invalid_days` …                                                   | Correct the parameter per the tool description                                                                                        |
 | 404      | `resource_not_found` — no such resource, or predates 2026-03-01 cutoff                                   | Confirm identifier with the user; don't fabricate                                                                                     |
+| 403      | `image_quote_not_enabled` — image quoting is not enabled for this account | Contact support; ordinary MCP access does not grant image-quote access. Do not retry unchanged |
+| 422      | `invalid_argument` / `image_invalid` — invalid quote parameters, unsafe image address, image over 4 MiB, or too many combinations | Correct the input or reduce products, countries, or quantities; do not invent a quote |
+| 503      | `image_quote_timeout` / `image_search_unavailable` / `quote_unavailable` | Report the unavailable quote and retry later; never turn missing freight or prices into zero |
+| 5xx      | `invalid_quote_response` — the quote response failed a safety check | Contact support; do not reuse a raw shipping label or invent a replacement |
 | 5xx      | `upstream_unavailable` — data source temporarily down                                                    | Tell the user, retry after a pause                                                                                                    |
 
 ## 9. FAQ
@@ -219,4 +236,4 @@ Collect for support: the exact error `code`, the HTTP status, the portal domain,
 
 ---
 
-*Guide version 1.3 · 2026-12-04 · Changes are tracked in [CHANGELOG.md](CHANGELOG.md)*
+*Guide version 1.4 · 2026-12-19 · Changes are tracked in [CHANGELOG.md](CHANGELOG.md)*
